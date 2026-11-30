@@ -63,7 +63,7 @@ private:
   /// _alpha_coef if it is a law the device can evaluate, otherwise nullptr
   MFEMScalarLawCoefficient * const _alpha_law_coef;
 
-  /// Gauss-Lobatto rule collocated with the LOR vertices, at which batched LOR assembly reads
+  /// 2-point Gauss-Legendre rule on each LOR subelement, at which batched LOR assembly reads
   /// alpha. Referenced by _k_qspace.
   mfem::IntegrationRule _k_ir;
   std::unique_ptr<mfem::QuadratureSpace> _k_qspace;

@@ -88,20 +88,15 @@ MFEMLORHypreAMS::UpdateEquationSystemContext()
     if (!_k_qf)
     {
       // Batched LOR assembly takes a QuadratureFunctionCoefficient by reference rather than
-      // evaluating it, after checking only the mesh and the order of the rule; the rule must also
-      // have the same points, so it is the one batched LOR uses
-      _k_ir = mfem::GetCollocatedIntRule(fespace);
+      // evaluating it, so k must be given at the points batched LOR integrates at: the 2-point
+      // Gauss-Legendre rule on each LOR subelement, which BuildSolver enables
+      _k_ir = mfem::GetLORSubelementGaussIntRule(fespace);
       _k_qspace = std::make_unique<mfem::QuadratureSpace>(*fespace.GetMesh(), _k_ir);
       _k_qf = std::make_unique<mfem::QuadratureFunction>(*_k_qspace);
       // Placeholder for solves that never assemble a gradient
       *_k_qf = 1.0;
       _k_coef = std::make_unique<mfem::QuadratureFunctionCoefficient>(*_k_qf);
 
-      // this passes the quadraturefunction for k down to the scalar law object;
-      // when the time is right, it will be filled up with the values for k on quadpoints.
-      // the only issue is that it gets filled up from AssembleGradPA, i.e. not during
-      // legacy runs
-      // Claude's version of this comment:
       // NLCurlCurlIntegrator::AssembleGradPA fills this target with k at the current iterate, so it
       // is only updated under partial assembly; otherwise the surrogate keeps the placeholder
       _alpha_law_coef->setKTarget(_k_qf.get());
@@ -136,7 +131,12 @@ MFEMLORHypreAMS::BuildSolver()
   TIME_SECTION("setup", 3);
   // Free the previous hypre setup before allocating the next
   _lor_ams.reset();
-  _lor_ams = std::make_unique<mfem::LORSolver<mfem::HypreAMS>>(*_surrogate, _ess_tdofs);
+  // A law alpha is given at the subelement Gauss points, see UpdateEquationSystemContext
+  _lor_ams = std::make_unique<mfem::LORSolver<mfem::HypreAMS>>(
+      *_surrogate,
+      _ess_tdofs,
+      mfem::BasisType::GaussLobatto,
+      /*subelement_gauss=*/_alpha_law_coef != nullptr);
   SetSolverParameters(_lor_ams->GetSolver());
   _stale = false;
   // Kernel launches are asynchronous; wait for them so their time lands in this section
