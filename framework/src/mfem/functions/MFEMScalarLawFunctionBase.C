@@ -20,17 +20,22 @@ MFEMScalarLawFunctionBase::MFEMScalarLawFunctionBase(const InputParameters & par
         cast_ref<MFEMProblem &>(*parameters.getCheckedPointerParam<SubProblem *>("_subproblem"))),
     _argument_name(getParam<MFEMScalarCoefficientName>("argument"))
 {
-  _mfem_problem.getCoefficients().declareScalar<MFEMScalarLawCoefficient>(
+  auto & coefficients = _mfem_problem.getCoefficients();
+  coefficients.declareScalar<MFEMScalarLawCoefficient>(
       name(), *this, MFEMScalarLawCoefficient::Quantity::K);
+  coefficients.declareScalar<MFEMScalarLawCoefficient>(
+      name() + "_s_dk_ds", *this, MFEMScalarLawCoefficient::Quantity::S_DK_DS);
 }
 
 void
 MFEMScalarLawFunctionBase::initialSetup()
 {
   // Variable coefficients such as '<variable>_curl_mag' may be declared after this object
-  auto & coef = cast_ref<MFEMScalarLawCoefficient &>(
-      _mfem_problem.getCoefficients().getScalarCoefficient(name()));
-  coef.SetArgument(_mfem_problem.getCoefficients().getScalarCoefficient(_argument_name));
+  auto & coefficients = _mfem_problem.getCoefficients();
+  auto & argument = coefficients.getScalarCoefficient(_argument_name);
+  for (const auto & coef_name : {name(), name() + "_s_dk_ds"})
+    cast_ref<MFEMScalarLawCoefficient &>(coefficients.getScalarCoefficient(coef_name))
+        .SetArgument(argument);
 }
 
 #endif

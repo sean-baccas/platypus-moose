@@ -618,6 +618,7 @@ const std::vector<std::string> SCALAR_FUNCS = {"Axisymmetric2D3DSolutionFunction
                                              "MFEMCoordinateTransformations",
                                              "MFEMScalarQuadratureFunction",
                                              "MFEMPowerLawFunction",
+                                             "MFEMHermiteTableLawFunction",
                                              "MFEMVectorQuadratureFunction"};
 
 void

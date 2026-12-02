@@ -5,18 +5,17 @@
 #include "Function.h"
 #include "MFEMProblem.h"
 #include "ScalarLaws.h"
-// #include <variant>
 
 /**
  * Base class for MOOSE objects declaring a scalar law k(s) that MFEM integrators can evaluate in
- * device kernels. Declares a host coefficient of the same name evaluating k at the coefficient
- * named by 'argument', for consumers that need an mfem::Coefficient.
+ * device kernels. Declares host coefficients evaluating k, under the name of this object, and
+ * s dk/ds, under that name with '_s_dk_ds' appended, at the coefficient named by 'argument', for
+ * consumers that need an mfem::Coefficient.
  */
 class MFEMScalarLawFunctionBase : public Function
 {
 public:
-  // This should be a variant, but for now we just point it at the alias
-  // statement in ScalarLaws.h
+  // The tagged union of the laws in ScalarLaws.h
   using Law = Moose::MFEM::Law;
 
   static InputParameters validParams();
