@@ -111,4 +111,19 @@ void NLCurlCurlPASetup(const Law law,
 // const Vector & c - the physical curl, laid out as (3, N)
 // Vector & k - k(|c|), of size N
 void NLCurlCurlLawK(const Law law, const int N, const mfem::Vector & c, mfem::Vector & k);
+
+// Sets every entry of the elements that are not marked to a value. mfem's partial assembly of
+// nonlinear forms ignores domain markers, so this restricts the integrator's partial assembly data
+// and its k target to the blocks of its kernel.
+// The params are:
+// const int N - the number of entries per element, stored contiguously element by element
+// const int NE - the number of elements
+// const Array<int> & marked - 1 for an element in the blocks, 0 otherwise, of size NE
+// const real_t value - the value the entries of the elements outside the blocks are set to
+// Vector & v - of size N * NE
+void NLCurlCurlSetUnmarked(const int N,
+                           const int NE,
+                           const mfem::Array<int> & marked,
+                           const mfem::real_t value,
+                           mfem::Vector & v);
 } // namespace Moose::MFEM

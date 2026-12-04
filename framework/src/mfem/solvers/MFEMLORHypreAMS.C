@@ -36,6 +36,12 @@ MFEMLORHypreAMS::validParams()
       "beta_coefficient",
       "1.",
       "Name of scalar coefficient used in the mass component of the surrogate form.");
+  params.addParam<mfem::real_t>(
+      "alpha_outside",
+      "Value of alpha outside the blocks of a block-restricted MFEMNLCurlCurlKernel whose "
+      "k_coefficient is alpha_coefficient, when that is a scalar law; without it the law is "
+      "evaluated there too. Set it to the curl-curl coefficient of the Jacobian outside those "
+      "blocks.");
   params.addParam<int>("print_level", 0, "Set the solver verbosity.");
   // Always an LOR solver
   params.setParameters("low_order_refined", true);
@@ -47,8 +53,13 @@ MFEMLORHypreAMS::MFEMLORHypreAMS(const InputParameters & parameters)
   : Moose::MFEM::LORLinearSolverBase<mfem::HypreAMS>(parameters),
     _alpha_coef(getScalarCoefficient("alpha_coefficient")),
     _beta_coef(getScalarCoefficient("beta_coefficient")),
-    _alpha_law_coef(dynamic_cast<MFEMScalarLawCoefficient *>(&_alpha_coef))
+    _alpha_law_coef(dynamic_cast<MFEMScalarLawCoefficient *>(&_alpha_coef)),
+    _alpha_outside(isParamValid("alpha_outside")
+                       ? std::optional<mfem::real_t>(getParam<mfem::real_t>("alpha_outside"))
+                       : std::nullopt)
 {
+  if (_alpha_outside && !_alpha_law_coef)
+    paramError("alpha_outside", "only applies when alpha_coefficient is a scalar law");
   ConstructSolver();
 }
 
@@ -99,7 +110,7 @@ MFEMLORHypreAMS::UpdateEquationSystemContext()
 
       // NLCurlCurlIntegrator::AssembleGradPA fills this target with k at the current iterate, so it
       // is only updated under partial assembly; otherwise the surrogate keeps the placeholder
-      _alpha_law_coef->setKTarget(_k_qf.get());
+      _alpha_law_coef->setKTarget(_k_qf.get(), _alpha_outside);
     }
     alpha = _k_coef.get();
   }

@@ -414,4 +414,24 @@ NLCurlCurlLawK(const Law law, const int N, const mfem::Vector & c, mfem::Vector 
                  law.eval(std::sqrt(c1 * c1 + c2 * c2 + c3 * c3), K[i], s_dk_ds);
                });
 }
+
+void
+NLCurlCurlSetUnmarked(const int N,
+                      const int NE,
+                      const mfem::Array<int> & marked,
+                      const mfem::real_t value,
+                      mfem::Vector & v)
+{
+  const auto M = marked.Read();
+  auto V = mfem::Reshape(v.ReadWrite(), N, NE);
+
+  mfem::forall(N * NE,
+               [=] MFEM_HOST_DEVICE(int idx)
+               {
+                 const int i = idx % N;
+                 const int e = idx / N;
+                 if (!M[e])
+                   V(i, e) = value;
+               });
+}
 } // namespace Moose::MFEM

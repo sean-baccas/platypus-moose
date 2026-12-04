@@ -55,8 +55,15 @@ MFEMNLCurlCurlKernel::MFEMNLCurlCurlKernel(const InputParameters & parameters)
 mfem::NonlinearFormIntegrator *
 MFEMNLCurlCurlKernel::createNLIntegrator()
 {
+  // mfem's partial assembly of nonlinear forms ignores the domain markers the form is given, so
+  // the integrator is given them as well
   return new Moose::MFEM::NLCurlCurlIntegrator(
-      _k_coef, _curlu_dk_dcurlu_coef, _curlu_vec_coef, _curlu_zero_tol);
+      _k_coef,
+      _curlu_dk_dcurlu_coef,
+      _curlu_vec_coef,
+      _curlu_zero_tol,
+      nullptr,
+      isSubdomainRestricted() ? &getSubdomainMarkers() : nullptr);
 }
 
 #endif

@@ -60,7 +60,8 @@ NLCurlCurlIntegrator::NLCurlCurlIntegrator(mfem::Coefficient & k,
                                            mfem::Coefficient & curlu_dk_dcurlu,
                                            mfem::VectorCoefficient & curlu,
                                            mfem::real_t curlu_zero_tol,
-                                           const mfem::IntegrationRule * ir)
+                                           const mfem::IntegrationRule * ir,
+                                           const mfem::Array<int> * subdomain_markers)
   : mfem::NonlinearFormIntegrator(ir), // so the PA path sees the rule
     _curlcurl_res_integ(k, ir),
     _curlcurl_jac_matrix_coef(k, curlu_dk_dcurlu, curlu, curlu_zero_tol),
@@ -69,7 +70,8 @@ NLCurlCurlIntegrator::NLCurlCurlIntegrator(mfem::Coefficient & k,
     _curlu_dk_dcurlu_coef(curlu_dk_dcurlu),
     _curlu_coef(curlu),
     _curlu_zero_tol(curlu_zero_tol),
-    _law_coef(dynamic_cast<const MFEMScalarLawCoefficient*>(&k))
+    _law_coef(dynamic_cast<const MFEMScalarLawCoefficient*>(&k)),
+    _subdomain_markers(subdomain_markers)
 {
 }
 
@@ -109,6 +111,7 @@ NLCurlCurlIntegrator::AssembleGradPA(const mfem::Vector & x,
                                        _curl_qp,
                                        _pa_grad_data,
                                        _curlu_zero_tol);
+    zeroUnmarkedElements(_pa_grad_data);
     if (_law_coef->kTarget())
       ComputeKAtTarget(x, fes);
     return;
@@ -119,6 +122,7 @@ NLCurlCurlIntegrator::AssembleGradPA(const mfem::Vector & x,
 
   mfem::internal::PACurlCurlSetup3D(
       _quad1D, jac_cv.GetVDim(), _ne, _qspace_ir->GetWeights(), _geom->J, jac_cv, _pa_grad_data);
+  zeroUnmarkedElements(_pa_grad_data);
 }
 
 void
@@ -140,6 +144,7 @@ NLCurlCurlIntegrator::AssemblePA(const mfem::FiniteElementSpace & fes)
   _pa_res_data.SetSize(_ndata * _nq * _ne, mfem::Device::GetMemoryType());
   mfem::internal::PACurlCurlSetup3D(
       _quad1D, _k_coef.GetVDim(), _ne, _qspace_ir->GetWeights(), _geom->J, k_cv, _pa_res_data);
+  zeroUnmarkedElements(_pa_res_data);
 }
 
 void
@@ -179,6 +184,7 @@ NLCurlCurlIntegrator::AddMultPA(const mfem::Vector & x, mfem::Vector & y) const
                                    _geom->J,
                                    _curl_qp,
                                    _pa_res_data);
+    zeroUnmarkedElements(_pa_res_data);
   }
 
   mfem::CurlCurlIntegrator::ApplyPAKernels::Run(_dim,
@@ -261,6 +267,15 @@ NLCurlCurlIntegrator::PreAssemblySetup(const mfem::FiniteElementSpace & fes)
     _qspace_mesh = mesh;
     _qspace_mesh_sequence = mesh->GetSequence();
     _qspace_ir = rule;
+
+    if (_subdomain_markers)
+    {
+      const int * markers = _subdomain_markers->HostRead();
+      _elem_marked.SetSize(_ne);
+      int * marked = _elem_marked.HostWrite();
+      for (const auto e : make_range(_ne))
+        marked[e] = markers[mesh->GetAttribute(e) - 1];
+    }
   }
 }
 
@@ -270,6 +285,13 @@ void NLCurlCurlIntegrator::ComputeCurlAtQuadPoints(const mfem::Vector & x) const
   Moose::MFEM::NLCurlCurlReferenceCurl3D(
       _dofs1D, _quad1D, _ne, _mapsO->B, _mapsC->B, _mapsC->G, x, _curl_qp);
   Moose::MFEM::NLCurlCurlPhysicalCurl3D(_quad1D, _ne, _geom->J, _curl_qp);
+}
+
+void
+NLCurlCurlIntegrator::zeroUnmarkedElements(mfem::Vector & pa_data) const
+{
+  if (_subdomain_markers)
+    Moose::MFEM::NLCurlCurlSetUnmarked(_ndata * _nq, _ne, _elem_marked, 0.0, pa_data);
 }
 
 void
@@ -298,6 +320,11 @@ NLCurlCurlIntegrator::ComputeKAtTarget(const mfem::Vector & x,
                               k.Size(),
                               _k_target_curl,
                               k);
+  // Outside the blocks of the integrator the Jacobian has no law term, so the target takes the
+  // value its owner gave for the curl-curl coefficient there
+  if (_subdomain_markers && _law_coef->kOutside())
+    Moose::MFEM::NLCurlCurlSetUnmarked(
+        k.Size() / _ne, _ne, _elem_marked, *_law_coef->kOutside(), k);
 }
 }
 

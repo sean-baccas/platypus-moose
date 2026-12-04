@@ -56,7 +56,8 @@ public:
                        mfem::Coefficient & curlu_dk_dcurlu,
                        mfem::VectorCoefficient & curlu_vec,
                        mfem::real_t curlu_zero_tol = 1e-32,
-                       const mfem::IntegrationRule * ir = nullptr);
+                       const mfem::IntegrationRule * ir = nullptr,
+                       const mfem::Array<int> * subdomain_markers = nullptr);
 
   virtual void AssembleElementVector(const mfem::FiniteElement & el,
                                      mfem::ElementTransformation & Tr,
@@ -86,6 +87,9 @@ public:
   void ComputeKAtTarget(const mfem::Vector & x, const mfem::FiniteElementSpace & fes);
 
 protected:
+  /// Zeroes the partial assembly data of the elements outside the blocks of the integrator
+  void zeroUnmarkedElements(mfem::Vector & pa_data) const;
+
   mfem::CurlCurlIntegrator _curlcurl_res_integ; // (k(|curl u|) curl u, curl phi_j)
   NLCurlCurlJacMatrixCoefficient _curlcurl_jac_matrix_coef;
   mfem::CurlCurlIntegrator _curlcurl_jac_integ;
@@ -140,6 +144,13 @@ protected:
   // this one in the constructor with a dynamic cast from the k coefficient. It has an eval()
   // method that handles both the k and the sk'(s)
   const MFEMScalarLawCoefficient * const _law_coef;
+
+  /// Markers of the blocks the integrator is restricted to, indexed by attribute - 1, or nullptr
+  /// for every block. mfem's partial assembly of nonlinear forms ignores the markers a form is
+  /// given, so under partial assembly the integrator applies them itself. Not owned.
+  const mfem::Array<int> * const _subdomain_markers;
+  /// 1 for each element in the blocks of _subdomain_markers, 0 otherwise; built with _qspace
+  mfem::Array<int> _elem_marked;
 };
 }
 

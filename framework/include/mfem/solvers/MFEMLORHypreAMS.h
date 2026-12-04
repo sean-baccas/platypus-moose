@@ -13,6 +13,8 @@
 
 #include "MFEMLORLinearSolverBase.h"
 
+#include <optional>
+
 class MFEMScalarLawCoefficient;
 
 /**
@@ -62,6 +64,8 @@ private:
   mfem::Coefficient & _beta_coef;
   /// _alpha_coef if it is a law the device can evaluate, otherwise nullptr
   MFEMScalarLawCoefficient * const _alpha_law_coef;
+  /// alpha outside the blocks of the block-restricted kernel whose law alpha is, if set
+  const std::optional<mfem::real_t> _alpha_outside;
 
   /// 2-point Gauss-Legendre rule on each LOR subelement, at which batched LOR assembly reads
   /// alpha. Referenced by _k_qspace.
