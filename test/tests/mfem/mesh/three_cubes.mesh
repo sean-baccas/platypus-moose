@@ -1,0 +1,51 @@
+MFEM mesh v1.0
+
+# Three unit cubes in a row along x, [0,3] x [0,1] x [0,1]. The middle cube has
+# attribute 1 and the outer two attribute 2, so every face of block 1 normal to x
+# is shared with an element of block 2.
+
+dimension
+3
+
+elements
+3
+2 5 0 1 5 4 8 9 13 12
+1 5 1 2 6 5 9 10 14 13
+2 5 2 3 7 6 10 11 15 14
+
+boundary
+14
+1 3 4 0 8 12
+1 3 3 7 15 11
+1 3 0 1 9 8
+1 3 1 2 10 9
+1 3 2 3 11 10
+1 3 4 12 13 5
+1 3 5 13 14 6
+1 3 6 14 15 7
+1 3 0 4 5 1
+1 3 1 5 6 2
+1 3 2 6 7 3
+1 3 8 9 13 12
+1 3 9 10 14 13
+1 3 10 11 15 14
+
+vertices
+16
+3
+0 0 0
+1 0 0
+2 0 0
+3 0 0
+0 1 0
+1 1 0
+2 1 0
+3 1 0
+0 0 1
+1 0 1
+2 0 1
+3 0 1
+0 1 1
+1 1 1
+2 1 1
+3 1 1

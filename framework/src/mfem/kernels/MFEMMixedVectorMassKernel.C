@@ -34,7 +34,9 @@ MFEMMixedVectorMassKernel::MFEMMixedVectorMassKernel(const InputParameters & par
 mfem::BilinearFormIntegrator *
 MFEMMixedVectorMassKernel::createMBFIntegrator()
 {
-  return new mfem::MixedVectorMassIntegrator(_coef);
+  // Assembles the same form as mfem::MixedVectorMassIntegrator, with the same quadrature order,
+  // and also supports partial assembly between tensor-product H(curl) and H(div) spaces
+  return new mfem::VectorFEMassIntegrator(_coef);
 }
 
 #endif

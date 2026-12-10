@@ -403,4 +403,31 @@
     compute_devices = 'cpu cuda'
     recover = false
   []
+  [MFEMMixedBlockRestricted]
+    design = 'MFEMMixedVectorMassKernel.md'
+    issues = '#29632'
+    requirement = 'The system shall apply a subdomain-restricted mixed bilinear form kernel only on '
+                  'its subdomains, with the trial variable eliminated onto the right-hand side, when '
+                  'the form is assembled'
+    [legacy]
+      type = CSVDiff
+      input = mixed_block_restricted.i
+      csvdiff = 'OutputData/MixedBlockRestricted.csv'
+      detail = 'into a matrix, and'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+    []
+    [partial]
+      type = CSVDiff
+      input = mixed_block_restricted.i
+      csvdiff = 'OutputData/MixedBlockRestrictedPartial.csv'
+      cli_args = 'Executioner/assembly_level=partial '
+                 'Outputs/csv/file_base=OutputData/MixedBlockRestrictedPartial'
+      detail = 'partially.'
+      capabilities = 'mfem'
+      compute_devices = 'cpu cuda'
+      recover = false
+    []
+  []
 []
