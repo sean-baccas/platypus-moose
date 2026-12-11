@@ -527,7 +527,7 @@ EquationSystem::FormJacobianOperator(const mfem::Vector & u) const
   // guard against dereferencing nullptr here.
   mooseAssert(_linear_operator.Ptr(), "Bilinear Operator is null!");
 
-  _jacobian.Reset(new JacobianSumOperator(nlf_grad, _linear_operator.Ptr(), nlf, _perf_graph));
+  _jacobian.Reset(new JacobianSumOperator(nlf_grad, _linear_operator.Ptr(), _perf_graph));
 }
 
 void

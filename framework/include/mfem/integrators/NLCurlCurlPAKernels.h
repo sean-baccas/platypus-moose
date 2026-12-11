@@ -112,9 +112,8 @@ void NLCurlCurlPASetup(const Law law,
 // Vector & k - k(|c|), of size N
 void NLCurlCurlLawK(const Law law, const int N, const mfem::Vector & c, mfem::Vector & k);
 
-// Sets every entry of the elements that are not marked to a value. mfem's partial assembly of
-// nonlinear forms ignores domain markers, so this restricts the integrator's partial assembly data
-// and its k target to the blocks of its kernel.
+// Sets every entry of the elements that are not marked to a value.
+// We pass in the markers for use in setting the LOR k target and the Jacobian diag
 // The params are:
 // const int N - the number of entries per element, stored contiguously element by element
 // const int NE - the number of elements

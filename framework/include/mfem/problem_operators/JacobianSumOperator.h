@@ -21,24 +21,14 @@
 namespace Moose::MFEM
 {
 
-// This class is necessary since a lot of the member variables
-// of mfem::SumOperator are private.
-// It is essential that the first operator is the gradient of the
-// nonlinear form here, as we call B->AssembleDiagonal later on,
-// and this will fail for the gradient of the nlf.
+// Sum of the nonlinear form's gradient (A) and the assembled linear operator (B), with
+// PerfGraph timing on Mult. A must be the ConstrainedOperator from ParNonlinearForm::GetGradient
+// with DIAG_ZERO, and B must use DIAG_ONE, so that the essential rows of the summed diagonal are 1.
 class JacobianSumOperator : public mfem::Operator
 {
 public:
-  JacobianSumOperator(const mfem::Operator * A,
-                      const mfem::Operator * B,
-                      mfem::ParNonlinearForm * nlf,
-                      PerfGraph * perf_graph)
-    : Operator(A->Height(), A->Width()),
-      _A(A),
-      _B(B),
-      _z(A->Height()),
-      _nlf(nlf),
-      _perf_graph(perf_graph)
+  JacobianSumOperator(const mfem::Operator * A, const mfem::Operator * B, PerfGraph * perf_graph)
+    : Operator(A->Height(), A->Width()), _A(A), _B(B), _z(A->Height()), _perf_graph(perf_graph)
   {
     mooseAssert(A->Width() == B->Width(), "Operator Widths must match");
     mooseAssert(A->Height() == B->Height(), "Operator Heights must match");
@@ -73,73 +63,35 @@ public:
     add(_z, y, y);
   }
 
-  // This mostly copies the method taken by a BilinearForm/PABilinearFormExtension.
-  // The only reason we need to do everything ourselves is because we need to call
-  // _nlf->GetDNFI() instead of what usually happens (calling GetDBFI() on the
-  // underlying bilinearform instead)
-  void AssembleDiagOnNonlinearForm(mfem::Vector & diag) const
-  {
-    const mfem::Operator * elemR =
-        _nlf->FESpace()->GetElementRestriction(mfem::ElementDofOrdering::LEXICOGRAPHIC);
-    mfem::Vector ye(elemR->Height());
-    ye = 0.0;
-    // assemble grad diag on each of the domain integrators
-    for (auto & dnfi : *_nlf->GetDNFI())
-      dnfi->AssembleGradDiagonalPA(ye);
-    // ditto for the boundary integrators
-    for (auto & bnfi : *_nlf->GetBNFI())
-      bnfi->AssembleGradDiagonalPA(ye);
-
-    // The element restriction transposes onto local dofs, instead of true dofs. So if we are
-    // running on multiple ranks we're likely to get that elemR->Width() is the size of the
-    // locals dofs, and in general larger than diag.Size(), which is the size of the true dofs.
-    // So, when we run with multiple ranks, we may have to prolongate before we do the final
-    // element restriction.
-    mfem::Vector local_diag(elemR->Width());
-
-    // ElementRestriction applies orientation sign flips, which H(curl) and H(div) spaces carry
-    // on shared DoFs. A diagonal needs those signs squared, so the unsigned transpose is the
-    // correct one here; restrictions without signs need no such correction.
-    const mfem::ElementRestriction * const signed_restriction =
-        dynamic_cast<const mfem::ElementRestriction *>(elemR);
-
-    if (signed_restriction)
-      signed_restriction->AbsMultTranspose(ye, local_diag);
-    else
-      elemR->MultTranspose(ye, local_diag);
-
-    const mfem::Operator * P = _nlf->FESpace()->GetProlongationMatrix();
-    if (!P || mfem::IsIdentityProlongation(P))
-      diag = local_diag;
-
-    else if (_nlf->FESpace()->Conforming())
-      P->MultTranspose(local_diag, diag);
-
-    else
-      mooseError("Nonconforming mesh unsupported!");
-  }
-
+  // The diagonal of the nonlinear form's gradient comes from _A->AssembleDiagonal(). _A is
+  // the ConstrainedOperator return by ParNonlinearForm::GetGradient(). The call computes:
+  //   - AssembleGradDiagonalPA on each domain integrator, keeping only the elements in that
+  //     integrator's block markers
+  //   - the unsigned element-restriction transpose |R|^T, so the orientation signs on shared
+  //     H(curl)/H(div) DoFs are squared rather than cancelling;
+  //   - P^T onto true DoFs
+  //   - zeros on the essential rows (FormJacobianOperator sets DIAG_ZERO)
+  //
+  // An earlier version reimplemented this by hand (AssembleDiagonalOnNonlinearForm) for two
+  // reasons:
+  //   - MFEM used the signed R^T, which gave wrong diagonals for ND/RT spaces. This was fixed
+  //     in mfem@fafa993ad0 ("Update PANonlinearFormExtension::Gradient::AssembleDiagonal to
+  //     support discarding DoF orientations").
+  //   - PANonlinearFormExtension ignored the markers passed to AddDomainIntegrator. This was
+  //     fixed by "Support element markers in PA nonlinear forms" (mfem#5825).
+  //
+  // Both fixes are required and this branch won't work without them.
   void AssembleDiagonal(mfem::Vector & diag) const override
   {
-    mfem::Vector nlf_diag(diag.Size());
-    AssembleDiagOnNonlinearForm(nlf_diag);
-
-    // Ensure that the final diag has 1s on all the essential
-    // rows. _B->AssembleDiagonal will hand over to ConstrainedOperator,
-    // which has default of DiagonalPolicy::DIAG_ONE. So here
-    // we make sure these rows are set to 0 so the sum is correct.
-    nlf_diag.SetSubVector(_nlf->GetEssentialTrueDofs(), 0.);
-
-    mfem::Vector b_diag(diag.Size());
-    _B->AssembleDiagonal(b_diag);
-
-    add(nlf_diag, b_diag, diag);
+    _z.SetSize(diag.Size());
+    _A->AssembleDiagonal(_z);   // masked, |Rᵀ|, Pᵀ, essential rows zeroed (DIAG_ZERO)
+    _B->AssembleDiagonal(diag); // essential rows = 1 (DIAG_ONE)
+    diag += _z;
   }
 
 private:
   const mfem::Operator *_A, *_B;
   mutable mfem::Vector _z;
-  mfem::ParNonlinearForm * _nlf; // not owned
   PerfGraph * const _perf_graph;
 };
 

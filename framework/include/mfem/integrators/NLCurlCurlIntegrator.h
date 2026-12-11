@@ -87,9 +87,6 @@ public:
   void ComputeKAtTarget(const mfem::Vector & x, const mfem::FiniteElementSpace & fes);
 
 protected:
-  /// Zeroes the partial assembly data of the elements outside the blocks of the integrator
-  void zeroUnmarkedElements(mfem::Vector & pa_data) const;
-
   mfem::CurlCurlIntegrator _curlcurl_res_integ; // (k(|curl u|) curl u, curl phi_j)
   NLCurlCurlJacMatrixCoefficient _curlcurl_jac_matrix_coef;
   mfem::CurlCurlIntegrator _curlcurl_jac_integ;
@@ -146,8 +143,8 @@ protected:
   const MFEMScalarLawCoefficient * const _law_coef;
 
   /// Markers of the blocks the integrator is restricted to, indexed by attribute - 1, or nullptr
-  /// for every block. mfem's partial assembly of nonlinear forms ignores the markers a form is
-  /// given, so under partial assembly the integrator applies them itself. Not owned.
+  /// for every block. Only used to set the k target to kOutside() outside those blocks; the
+  /// nonlinear form itself restricts the integrator to them. Not owned.
   const mfem::Array<int> * const _subdomain_markers;
   /// 1 for each element in the blocks of _subdomain_markers, 0 otherwise; built with _qspace
   mfem::Array<int> _elem_marked;
