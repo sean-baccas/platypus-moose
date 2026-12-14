@@ -21,7 +21,9 @@
 #include "MFEMMixedBilinearFormKernel.h"
 #include "ScaleIntegrator.h"
 #include "NLScaleIntegrator.h"
-#include "JacobianSumOperator.h"
+#include "PerfGraphRegistry.h"
+#include "PerfGuard.h"
+#include <optional>
 
 namespace Moose::MFEM
 {

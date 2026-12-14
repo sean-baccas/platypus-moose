@@ -14,9 +14,6 @@
 #include "CoefficientManager.h"
 #include "libmesh/int_range.h"
 #include "PerfGraph.h"
-#include "PerfGraphRegistry.h"
-#include "PerfGuard.h"
-#include <optional>
 
 namespace Moose::MFEM
 {
@@ -527,7 +524,9 @@ EquationSystem::FormJacobianOperator(const mfem::Vector & u) const
   // guard against dereferencing nullptr here.
   mooseAssert(_linear_operator.Ptr(), "Bilinear Operator is null!");
 
-  _jacobian.Reset(new JacobianSumOperator(nlf_grad, _linear_operator.Ptr(), _perf_graph));
+  // A has DIAG_ZERO (set above) and B has DIAG_ONE, so the essential rows of the sum's diagonal
+  // are 1. Neither operator is owned: A by the nonlinear form, B by _linear_operator.
+  _jacobian.Reset(new mfem::SumOperator(nlf_grad, 1.0, _linear_operator.Ptr(), 1.0, false, false));
 }
 
 void
